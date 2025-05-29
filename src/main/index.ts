@@ -38,7 +38,8 @@ import {
   Box3,
   AmbientLight,
   CameraHelper,
-  MeshStandardMaterial
+  MeshStandardMaterial,
+  EquirectangularReflectionMapping
 } from "three";
 import { Globe } from "../globe";
 import {
@@ -77,6 +78,7 @@ import { OrbitControls } from 'three-stdlib'
 import { GUI } from "three/examples/jsm/libs/lil-gui.module.min";
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module';
+import { RGBELoader } from "three/examples/jsm/loaders/RGBELoader";
 
 let globe: Globe;
 let renderer: WebGLRenderer;
@@ -354,7 +356,7 @@ function init(): void {
   controls.target.copy(centerECEF)
   controls.minPolarAngle = 0;
   controls.maxPolarAngle = Math.PI / 2.2;
-
+  controls.screenSpacePanning = false;
 
   // Create the sky
   skyMaterial = new SkyMaterial();
@@ -363,6 +365,7 @@ function init(): void {
   scene.add(sky);
 
   sunLight = new SunDirectionalLight({ distance: 6000 });
+  sunLight.intensity = 2;
   sunLight.target.position.copy(centerECEF);
   sunLight.target.position.y += 1000;
   const d = 3000;
@@ -408,7 +411,7 @@ function init(): void {
   const matrix = Ellipsoid.WGS84.getEastNorthUpFrame(centerECEF, matrixScratch);
   // 将变换矩阵分解为位置、旋转和缩放，并应用到当前Group对象
   matrix.decompose(eastNorthUpFrameGroup.position, eastNorthUpFrameGroup.quaternion, eastNorthUpFrameGroup.scale)
-  eastNorthUpFrameGroup.add(box);
+  // eastNorthUpFrameGroup.add(box);
   scene.add(eastNorthUpFrameGroup);
 
   // const ground = new Mesh(new PlaneGeometry(1000000, 1000000), new MeshBasicMaterial({
@@ -432,10 +435,10 @@ function init(): void {
 
   // new GLTFLoader().load('models/不如动漫带ao.glb', (gltf) => {
   new GLTFLoader().setMeshoptDecoder( MeshoptDecoder ).load('models/11_-v1.glb', (gltf) => {
-  // new GLTFLoader().setDRACOLoader(DRACO_LOADER).load('models/b11.glb', (gltf) => {
-  // new GLTFLoader().setDRACOLoader(DRACO_LOADER).load('models/b (1).glb', (gltf) => {
-  // new GLTFLoader().load('models/b (1).glb', (gltf) => {
-  //   gltf.scene.rotateX(Math.PI / 2);
+    // new GLTFLoader().setDRACOLoader(DRACO_LOADER).load('models/b11.glb', (gltf) => {
+    // new GLTFLoader().setDRACOLoader(DRACO_LOADER).load('models/b (1).glb', (gltf) => {
+    // new GLTFLoader().load('models/b (1).glb', (gltf) => {
+    //   gltf.scene.rotateX(Math.PI / 2);
     gltf.scene.scale.setScalar(10)
     gltf.scene.updateMatrixWorld(true);
     const box = new Box3().setFromObject(gltf.scene);
@@ -459,6 +462,52 @@ function init(): void {
     // gltf.scene.position.z = -5;
     eastNorthUpFrameGroup.add(gltf.scene);
   })
+
+
+  const hdrEquirect = new RGBELoader()
+      .setPath("hdr/")
+      .load("portland_landing_pad_4k.hdr", () => {
+        hdrEquirect.mapping = EquirectangularReflectionMapping;
+        scene.environment = hdrEquirect;
+        scene.envMapIntensity = 0.1;
+
+        new GLTFLoader().setMeshoptDecoder( MeshoptDecoder ).load('models/市民中心.glb', (gltf) => {
+          gltf.scene.scale.setScalar(0.1)
+          gltf.scene.rotateX(Math.PI / 2);
+          gltf.scene.updateMatrixWorld(true);
+          gltf.scene.position.set(-1503.883447265625, -788.2773376464844, 91);
+          gltf.scene.scale.setScalar(0.13);
+          gltf.scene.updateMatrixWorld(true);
+          gltf.scene.traverse(el => {
+            el.castShadow = true;
+            el.receiveShadow = true;
+            if(el.material) {
+              el.material.envMap = hdrEquirect;
+              // v.material = new THREE.MeshStandardMaterial({
+              //   map: v.material.map,
+              //   envMap: this.viewer.mainRnderer.hdrEquirect,
+              //    roughness: 0.5,
+              //    metalness: 0.0
+              //   });
+              el.material.transparent = false;
+              if (el.name === 'szsm0188001') {
+                el.material.map = null;
+                el.material.color.setScalar(0.25);
+              } else {
+                // el.material.transparent = false;
+                // v.material.color.setScalar(0.1);
+
+              }
+              el.material.envMapIntensity = 0.5;
+            }
+
+          })
+
+          eastNorthUpFrameGroup.add(gltf.scene);
+        })
+      });
+  //
+
 
 
 
@@ -568,6 +617,8 @@ function init(): void {
 
   Object.assign(window, { scene,  box, camera, renderer, Box3, composer})
 }
+
+
 
 // Use a simpler approach with just the property name
 function onCloudsChange(property: string): void {
