@@ -370,7 +370,7 @@ function init(): void {
   sunLight.target.position.y += 1000;
   const d = 3000;
   sunLight.castShadow = true;
-  sunLight.shadow.intensity = 1.0;
+  sunLight.shadow.intensity = 1.2;
   sunLight.shadow.camera.top = d;
   sunLight.shadow.camera.bottom = -d;
   sunLight.shadow.camera.left = -d;
