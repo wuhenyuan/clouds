@@ -35,13 +35,18 @@ import {
   MeshPhysicalMaterial,
   Group,
   AxesHelper,
-  Box3
+  Box3,
+  AmbientLight,
+  CameraHelper,
+  MeshStandardMaterial
 } from "three";
 import { Globe } from "../globe";
 import {
   AerialPerspectiveEffect,
   PrecomputedTexturesLoader,
   SkyMaterial,
+  SunDirectionalLight,
+  SkyLightProbe
 } from "@takram/three-atmosphere";
 import {
   DitheringEffect,
@@ -71,6 +76,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
 import { OrbitControls } from 'three-stdlib'
 import { GUI } from "three/examples/jsm/libs/lil-gui.module.min";
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module';
 
 let globe: Globe;
 let renderer: WebGLRenderer;
@@ -82,6 +88,7 @@ let composer: EffectComposer;
 let lutTexture: Texture;
 let lutEffect: LUT3DEffect;
 let clouds: CloudsEffect;
+let sunLight: SunDirectionalLight;
 
 const sunDirection = new Vector3();
 const moonDirection = new Vector3();
@@ -96,6 +103,7 @@ let cloudsEffectPass: EffectPass;
 let aerialPerspectiveEffectPass: EffectPass;
 let lensFlareEffect: LensFlareEffect;
 let lensFlareEffectPass: EffectPass;
+let skyLight: SkyLightProbe;
 
 const params = {
   ToneMapping: {
@@ -303,7 +311,7 @@ function init(): void {
 
   // camera
   const aspect = window.innerWidth / window.innerHeight;
-  camera = new PerspectiveCamera(75, aspect, 10, 1e6);
+  camera = new PerspectiveCamera(75, aspect, 30, 1e6);
 
   // --- New setup using geospatial coordinates ---
   const longitude = 139.7671; // degrees (Tokyo)
@@ -344,6 +352,9 @@ function init(): void {
   controls.enableDamping = true // 启用阻尼效果
   // controls.minDistance = 1e3 // 最小距离
   controls.target.copy(centerECEF)
+  controls.minPolarAngle = 0;
+  controls.maxPolarAngle = Math.PI / 2.2;
+
 
   // Create the sky
   skyMaterial = new SkyMaterial();
@@ -351,11 +362,43 @@ function init(): void {
   sky.frustumCulled = false;
   scene.add(sky);
 
+  sunLight = new SunDirectionalLight({ distance: 6000 });
+  sunLight.target.position.copy(centerECEF);
+  sunLight.target.position.y += 1000;
+  const d = 3000;
+  sunLight.castShadow = true;
+  sunLight.shadow.intensity = 1.0;
+  sunLight.shadow.camera.top = d;
+  sunLight.shadow.camera.bottom = -d;
+  sunLight.shadow.camera.left = -d;
+  sunLight.shadow.camera.right = d;
+  sunLight.shadow.camera.near = 1;
+  sunLight.shadow.camera.far = 10000;
+  sunLight.shadow.mapSize.width = 8192;
+  sunLight.shadow.mapSize.height = 8192;
+  // sunLight.shadow.bias = -0.000001;
+  sunLight.shadow.bias = 0.00001;
+  scene.add(sunLight);
+  scene.add(sunLight.target);
+
+  var h = new CameraHelper(sunLight.shadow.camera)
+  // scene.add(h)
+
+
+  skyLight = new SkyLightProbe();
+  skyLight.name = `SkyLightProbe`;
+  // scene.add(skyLight) // 将天空光探头添加到场景
+
+  scene.add(new AmbientLight(0xffffff, 0.5));
+
+
   // globe = new Globe(scene, camera, renderer, /* disableControls= */ true);
   // scene.add(globe.tiles.group);
 
-  // const box = new Mesh(new BoxGeometry(100,200, 300), new MeshPhysicalMaterial());
-  const box = new Mesh(new BoxGeometry(100,200, 300), new MeshBasicMaterial());
+  const box = new Mesh(new BoxGeometry(100,200, 300), new MeshStandardMaterial());
+  box.receiveShadow = true;
+  box.castShadow = true;
+  // const box = new Mesh(new BoxGeometry(100,200, 300), new MeshBasicMaterial());
   // scene.add(box);
   // box.position.copy(centerECEF);
 
@@ -368,6 +411,15 @@ function init(): void {
   eastNorthUpFrameGroup.add(box);
   scene.add(eastNorthUpFrameGroup);
 
+  // const ground = new Mesh(new PlaneGeometry(1000000, 1000000), new MeshBasicMaterial({
+  const ground = new Mesh(new PlaneGeometry(1000000, 1000000), new MeshStandardMaterial({
+    color: '#565656'
+  }))
+  ground.receiveShadow = true;
+  ground.castShadow = true;
+  ground.position.z = 90;
+  eastNorthUpFrameGroup.add(ground);
+
 
   // new GLTFLoader().load('models/low_poly_city.glb', (gltf) => {
   // new GLTFLoader().load('models/bb (1).glb', (gltf) => {
@@ -378,23 +430,32 @@ function init(): void {
   // DRACO_LOADER.setDecoderConfig({ type: 'js' });
   // DRACO_LOADER.preload();
 
-  new GLTFLoader().load('models/不如动漫带ao.glb', (gltf) => {
+  // new GLTFLoader().load('models/不如动漫带ao.glb', (gltf) => {
+  new GLTFLoader().setMeshoptDecoder( MeshoptDecoder ).load('models/11_-v1.glb', (gltf) => {
   // new GLTFLoader().setDRACOLoader(DRACO_LOADER).load('models/b11.glb', (gltf) => {
   // new GLTFLoader().setDRACOLoader(DRACO_LOADER).load('models/b (1).glb', (gltf) => {
   // new GLTFLoader().load('models/b (1).glb', (gltf) => {
-    gltf.scene.rotateX(Math.PI / 2);
+  //   gltf.scene.rotateX(Math.PI / 2);
+    gltf.scene.scale.setScalar(10)
+    gltf.scene.updateMatrixWorld(true);
+    const box = new Box3().setFromObject(gltf.scene);
+    const center = box.getCenter(new Vector3()).setZ(0);
+    center.z = box.min.z;
+
+    gltf.scene.position.sub(center);
+    gltf.scene.updateMatrixWorld(true);
     gltf.scene.traverse(el => {
       el.castShadow = true;
       el.receiveShadow = true;
-      if (el.material) {
-        const tempMaterial = el.material;
-        el.material = new MeshBasicMaterial();
-        el.material.color.copy(tempMaterial.color);
-        el.material.map = tempMaterial.map;
-        el.material.aoMap = tempMaterial.aoMap;
-      }
+      // if (el.material) {
+      //   const tempMaterial = el.material;
+      //   el.material = new MeshBasicMaterial();
+      //   el.material.color.copy(tempMaterial.color);
+      //   el.material.map = tempMaterial.map;
+      //   el.material.aoMap = tempMaterial.aoMap;
+      // }
     })
-    gltf.scene.scale.setScalar(10)
+
     // gltf.scene.position.z = -5;
     eastNorthUpFrameGroup.add(gltf.scene);
   })
@@ -576,6 +637,8 @@ function onPrecomputedTexturesLoad(textures: any): void {
   Object.assign(skyMaterial, textures);
   Object.assign(aerialPerspective, textures);
   Object.assign(clouds, textures);
+  sunLight.transmittanceTexture = textures.transmittanceTexture // 设置阳光透射纹理
+  // skyLight.irradianceTexture = textures.irradianceTexture // 设置天空辐射纹理
 
   initGui();
   renderer.setAnimationLoop(render);
@@ -599,9 +662,14 @@ function render(): void {
   aerialPerspective.sunDirection.copy(sunDirection);
   aerialPerspective.moonDirection.copy(moonDirection);
 
+  sunLight.sunDirection.copy(sunDirection); // 更新太阳光的方向
+  // skyLight.sunDirection.copy(sunDirection) // 更新天空光的方向
+
   clouds.sunDirection.copy(sunDirection);
   controls.update();
   // globe.update();
+  sunLight.update();
+  // skyLight.update() // 更新天空光
 
   // Update effect materials with current camera settings
   if (composer) {
@@ -662,6 +730,7 @@ function initGui() {
 
       aerialPerspective[attr] = params.Atmsphere[attr];
       clouds[attr] = params.Atmsphere[attr]
+      sunLight[attr] = params.Atmsphere[attr]
     };
     const atmosphereFolder = gui.addFolder(`Atmsphere`);
     atmosphereFolder.add(params.Atmsphere, "correctAltitude").onChange(() => {
