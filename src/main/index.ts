@@ -351,7 +351,7 @@ function init(): void {
   camera.updateProjectionMatrix();
 
   controls = new OrbitControls(camera, container) // 创建轨道控制
-  controls.enableDamping = true // 启用阻尼效果
+  // controls.enableDamping = true // 启用阻尼效果
   // controls.minDistance = 1e3 // 最小距离
   controls.target.copy(centerECEF)
   controls.minPolarAngle = 0;
@@ -583,6 +583,7 @@ function init(): void {
   });
 
   // Use floating-point render buffer, as radiance/luminance is stored here.
+  // composer = new EffectComposer(renderer);
   composer = new EffectComposer(renderer, {
     frameBufferType: HalfFloatType,
     multisampling: 8,
@@ -717,7 +718,7 @@ function render(): void {
   // skyLight.sunDirection.copy(sunDirection) // 更新天空光的方向
 
   clouds.sunDirection.copy(sunDirection);
-  controls.update();
+  // controls.update();
   // globe.update();
   sunLight.update();
   // skyLight.update() // 更新天空光
