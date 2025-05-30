@@ -462,7 +462,10 @@ export default class WindFlow extends THREE.Object3D {
         },
         u_num_lat: { value: this.windData.NumLatitude },
         u_num_lon: { value: this.windData.NumLongitude },
-        u_num_alt: { value: this.windData.NumAltitude }
+        u_num_alt: { value: this.windData.NumAltitude },
+        hue: { value: 0.0 }, // 色相
+        saturation: { value: 1.0 }, // 饱和度
+        brightness: { value: 1.0 } // 亮度
         // u_range_max: {
         //   value: new THREE.Vector3(this.range[0], this.range[1], this.range[2])
         // },

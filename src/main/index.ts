@@ -480,6 +480,24 @@ function init(): void {
       gui.add(windFlow, "size", 0, 10);
       gui.add(windFlow, "dropRateBump", 0, 0.2);
       // gui.add(windFlow, "quality", ["pro", "high", "medium", "low"]);
+
+      const toneParams = {
+        hue: 0,
+        saturation: 1,
+        brightness: 1
+      }
+
+      gui.add(toneParams, "hue", -1, 1).onChange(value => {
+        windFlow.children[0].material.uniforms.hue.value = value;
+      });
+      gui.add(toneParams, "saturation", -10, 10).onChange(value => {
+        windFlow.children[0].material.uniforms.saturation.value = value;
+      });
+      gui.add(toneParams, "brightness", -10, 10).onChange(value => {
+        windFlow.children[0].material.uniforms.brightness.value = value;
+      });
+
+
       eastNorthUpFrameGroup.add(windFlow);
 
       console.log("风场数据加载完成");
