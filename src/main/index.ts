@@ -10,6 +10,7 @@ import {
   ToneMappingMode,
   SMAAEffect,
   LUT3DEffect,
+  DepthPass,
 } from "postprocessing";
 import {
   HalfFloatType,
@@ -79,6 +80,8 @@ import { GUI } from "three/examples/jsm/libs/lil-gui.module.min";
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module';
 import { RGBELoader } from "three/examples/jsm/loaders/RGBELoader";
+import { WindVolume } from "../windVolume/volume"
+import { CuttingEditor } from "../windVolume/cuttingEditor/cuttingEditor"
 
 let globe: Globe;
 let renderer: WebGLRenderer;
@@ -108,6 +111,10 @@ let lensFlareEffectPass: EffectPass;
 let skyLight: SkyLightProbe;
 
 const params = {
+  CutEditor:{
+    editor: false,
+    clear: false,
+  },
   ToneMapping: {
     toneMappingMode: `ACES_FILMIC`,
     toneMappingExposure: 5,
@@ -279,7 +286,11 @@ const params = {
   ]
 };
 
+// MARK: Global variables
 let epoch, offset;
+let volumeScene = new Scene()
+let volumeCamera
+let cutEditor :CuttingEditor
 
 
 // Tokyo time 9:00AM
@@ -582,6 +593,51 @@ function init(): void {
     }
   });
 
+
+  // #region MARK:WindVolume 
+  volumeCamera = new Proxy(camera, {})
+
+  const volumeGroup = new Group()
+  matrix.decompose(
+    volumeGroup.position,
+    volumeGroup.quaternion,
+    volumeGroup.scale
+  )
+  volumeScene.add(volumeGroup)
+
+  const volumeBox = new WindVolume();
+  volumeBox.scale.setScalar(500);
+  volumeBox.loadVolumeDataFromUrl("assets/winddata/power.bin", 261, 270, 300);
+  volumeGroup.add(volumeBox);
+
+  volumeBox.position.copy({
+    x: -1700,
+    y: -800,
+    z: 100,
+  })
+  volumeBox.scale.copy({
+    x: 200,
+    y: 200,
+    z: -100,
+  })
+
+  const depthPass = new DepthPass(scene, volumeCamera)
+  volumeBox.volumeMaterial.uniforms.depthMap.value = depthPass.texture
+
+  volumeBox.volumeMaterial.uniforms.density.value = 10
+  volumeBox.volumeMaterial.uniforms.start.value = 0
+
+
+  cutEditor = new CuttingEditor(camera,renderer)
+  volumeBox.add(cutEditor)
+
+
+  Object.assign(window,{
+    volumeBox
+  })
+  // #endregion
+  
+
   // Use floating-point render buffer, as radiance/luminance is stored here.
   // composer = new EffectComposer(renderer);
   composer = new EffectComposer(renderer, {
@@ -601,6 +657,8 @@ function init(): void {
   lensFlareEffect.intensity = 0.1;
   lensFlareEffect.thresholdLevel = 1;
 
+  // MARK: Add passes
+  composer.addPass(depthPass);
 
   composer.addPass(new RenderPass(scene, camera));
   composer.addPass(normalPass);
@@ -702,6 +760,7 @@ function onWindowResize(): void {
   renderer.setSize(window.innerWidth, window.innerHeight);
 }
 
+// MARK: render
 function render(): void {
   const date = referenceDate;
   getECIToECEFRotationMatrix(date, rotationMatrix);
@@ -731,13 +790,30 @@ function render(): void {
       }
     });
     composer.render();
+    renderer.render(volumeScene, volumeCamera);
   }
 
   autoUpdateTimeOfDay();
 }
 
+// MARK: GUI
 function initGui() {
-    const gui = new GUI();
+    const gui = new GUI()
+    gui.add(params.CutEditor, "editor").onChange((value) => {
+      if (value) {
+        cutEditor.startEdit()
+      } else {
+        cutEditor.endEdit()
+        window["volumeBox"].volumeMaterial.uniforms.maskMap.value =
+          cutEditor.maskTexture
+      }
+    })
+    gui.add(params.CutEditor, "clear").onChange((value) => {
+      if (value) {
+        cutEditor.clearMask()
+        cutEditor.clearDebug()
+      }
+    })
 
     const toneMappingFolder = gui.addFolder(`Tone Mapping`);
     const toneMappingMode = Object.keys(ToneMappingMode);
