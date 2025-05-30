@@ -1,0 +1,18 @@
+{
+  "StartLatitude": 35.975,
+  "EndLatitude": 42.7,
+  "NumLatitude": 270,
+  "StartLongitude": 113.4,
+  "EndLongitude": 119.9,
+  "NumLongitude": 261,
+  "NumAltitude": 100,
+  "startheight": 0,
+  "endheight": 1000,
+
+  "umax": 12,
+  "umin": -12,
+  "vmax": 12,
+  "vmin": -12,
+  "wmax": 12,
+  "wmin": -12
+}
