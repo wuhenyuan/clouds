@@ -438,12 +438,12 @@ function init(): void {
       const windData = WindFlow.handleWindData(data);
 
       const maxpoint = {
-        x: 0,
-        y: 0
+        x: -1200,
+        y: -400
       };
       const minpoint = {
-        x: -2000,
-        y: -2000
+        x: -1800,
+        y: -1000
       };
       // 创建风场对象
       const windFlow = new WindFlow({
@@ -457,7 +457,7 @@ function init(): void {
         minpoint,
         height: 120,
         dropRateBump: 0,
-        size: 2.7,
+        size: 1.5,
 
         defaultRampColors: {
           0.0: "#3288bd",
